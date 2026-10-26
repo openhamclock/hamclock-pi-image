@@ -526,7 +526,7 @@ StartLimitIntervalSec=0
 ExecStartPre=/usr/bin/fbset -depth 32
 ExecStartPre=/usr/bin/sleep 10
 Type=simple
-ExecStart=/usr/local/bin/hamclock
+ExecStart=/usr/local/bin/hamclock -b ohb.hamclock.app:80
 Restart=on-failure
 RestartSec=3
 User=root
@@ -560,7 +560,7 @@ SVCEOF
             grep -v '^Exec=' hamclock.desktop > hamclock-base.desktop
             {
                 cat hamclock-base.desktop
-                echo "Exec=sh -c 'until [ -n \"\$DISPLAY\" ] || [ -n \"\$WAYLAND_DISPLAY\" ]; do sleep 1; done; i=0; while [ \$i -lt 30 ] && [ \"\$(nmcli networking connectivity)\" != \"full\" ]; do sleep 2; i=\$((i+1)); done; sleep 5; exec /usr/local/bin/hamclock -f on'"
+                echo "Exec=sh -c 'until [ -n \"\$DISPLAY\" ] || [ -n \"\$WAYLAND_DISPLAY\" ]; do sleep 1; done; i=0; while [ \$i -lt 30 ] && [ \"\$(nmcli networking connectivity)\" != \"full\" ]; do sleep 2; i=\$((i+1)); done; sleep 5; exec /usr/local/bin/hamclock -f on -b ohb.hamclock.app:80'"
             } > $SYS_AUTOSTART/hamclock.desktop
             inform Installed system-wide autostart entry, fullscreen by default: $SYS_AUTOSTART/hamclock.desktop
         else
@@ -576,7 +576,7 @@ SVCEOF
                     grep -v '^Exec=' hamclock.desktop > hamclock-base.desktop
                     {
                         cat hamclock-base.desktop
-                        echo "Exec=sh -c 'until [ -n \"\$DISPLAY\" ] || [ -n \"\$WAYLAND_DISPLAY\" ]; do sleep 1; done; i=0; while [ \$i -lt 30 ] && [ \"\$(nmcli networking connectivity)\" != \"full\" ]; do sleep 2; i=\$((i+1)); done; sleep 5; exec /usr/local/bin/hamclock -f on'"
+                        echo "Exec=sh -c 'until [ -n \"\$DISPLAY\" ] || [ -n \"\$WAYLAND_DISPLAY\" ]; do sleep 1; done; i=0; while [ \$i -lt 30 ] && [ \"\$(nmcli networking connectivity)\" != \"full\" ]; do sleep 2; i=\$((i+1)); done; sleep 5; exec /usr/local/bin/hamclock -f on -b ohb.hamclock.app:80'"
                     } > "$ASFILE"
                 fi
             else
@@ -596,7 +596,7 @@ Wants=network-online.target
 StartLimitIntervalSec=0
 
 [Service]
-ExecStart=/usr/local/bin/hamclock
+ExecStart=/usr/local/bin/hamclock -b ohb.hamclock.app:80
 Restart=always
 RestartSec=5
 User=root

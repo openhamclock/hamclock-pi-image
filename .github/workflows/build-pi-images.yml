@@ -382,7 +382,7 @@ jobs:
             if [ "$1" = "CONNECTED" ]; then
                 pkill -x hamclock 2>/dev/null || true
                 sleep 1
-                su - pi -c "DISPLAY=:0 XAUTHORITY=/home/pi/.Xauthority /usr/local/bin/hamclock -f on" >/dev/null 2>&1 &
+                su - pi -c "DISPLAY=:0 XAUTHORITY=/home/pi/.Xauthority /usr/local/bin/hamclock -f on -b ohb.hamclock.app:80" >/dev/null 2>&1 &
             fi
             EOF
             else
