@@ -190,6 +190,10 @@ jobs:
       - name: Build ${{ matrix.target }} ${{ matrix.size }} image with HamClock
         id: build
         uses: pguyot/arm-runner-action@v2
+        # Lets install-hc-rpi make authenticated GitHub API calls. Pass it only here, never in
+        # `commands:`: the action leaves that script in the image's /tmp, so it would ship.
+        env:
+          HC_GITHUB_TOKEN: ${{ github.token }}
         with:
           base_image: ${{ matrix.base_image }}
           cpu: cortex-a53
