@@ -69,8 +69,9 @@ jobs:
 
       # When publishing, create the release up front as a DRAFT. Each build
       # job uploads its own image straight to it (see "Upload to release"
-      # below), and the final `publish` job flips it public once every
-      # build has succeeded. Idempotent so re-running a job is safe.
+      # below), and the final `publish` job adds the picker manifest and
+      # release notes, then flips it public once every build has succeeded.
+      # Idempotent so re-running a job is safe.
       - name: Create draft release
         id: release
         env:
@@ -83,7 +84,7 @@ jobs:
             if ! gh release view "$TAG" >/dev/null 2>&1; then
               gh release create "$TAG" --draft --target "$GITHUB_SHA" \
                 --title "HamClock Pi images v${{ github.event.inputs.hamclock_release_label || 'latest' }} ($TAG)" \
-                --notes "Raspberry Pi images for HamClock. Verify downloads against the matching .sha256 file. Any image split into .partNN pieces (GitHub caps release files at 2 GiB) must be joined first: cat NAME.img.xz.part* > NAME.img.xz"
+                --notes "Images are still being built; the publish job writes the install notes."
             fi
           fi
 
@@ -478,12 +479,14 @@ jobs:
           sha256sum "${BASE}.img.xz" > "${BASE}.img.xz.sha256"
           # Raspberry Pi Imager 2.0+ greys out customisation (hostname,
           # WiFi, user, ...) for "Use custom" images; it only offers it for
-          # images listed in a manifest with an init_format. Ship that
-          # manifest next to the image. When publishing, its URL points at
-          # the release asset so Imager can load it directly; otherwise it
-          # holds a local file:// URI that the user regenerates with
+          # images listed in a manifest with an init_format. Each job writes
+          # a one-image manifest; the publish job merges them into the
+          # release's single picker manifest. When publishing, its URL points
+          # at the release asset so Imager can download it; otherwise it holds
+          # a local file:// URI that the user regenerates with
           # tools/make-imager-manifest.py (see README). Images over ~2 GiB
-          # are split into parts on release, so they get no URL manifest.
+          # are split into parts on release, so they get no URL and are left
+          # out of the picker.
           MANIFEST="${BASE}.rpi-imager-manifest"
           URL_ARGS=()
           if [ "${{ github.event.inputs.publish_release }}" = "true" ] && \
@@ -506,11 +509,22 @@ jobs:
             ${{ env.IMAGE_MANIFEST }}
           retention-days: 3
 
+      # Small separate artifact so the publish job can build the picker
+      # manifest without downloading every image.
+      - name: Upload manifest for the release picker
+        if: ${{ github.event.inputs.publish_release == 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: manifest-${{ env.IMAGE_BASE }}
+          path: ${{ env.IMAGE_MANIFEST }}
+          retention-days: 3
+
       # Upload this job's image directly to the release, one file at a
       # time. (Previously a single job downloaded all images and pushed
       # them in parallel, which died partway through with no error.)
       # GitHub rejects release assets over 2 GiB, so a larger image is
-      # split into parts; the .sha256 always covers the whole .img.xz.
+      # split into parts. No .sha256 files: GitHub shows each release
+      # file's SHA-256 itself.
       - name: Upload to release
         if: ${{ github.event.inputs.publish_release == 'true' }}
         env:
@@ -519,7 +533,7 @@ jobs:
           TAG: ${{ needs.prepare.outputs.release_tag }}
         run: |
           set -e
-          FILES=("$IMAGE_SHA" "$IMAGE_MANIFEST")
+          FILES=()
           if [ "$(stat -c %s "$IMAGE_XZ")" -gt 2000000000 ]; then
             split -b 1900M -d "$IMAGE_XZ" "${IMAGE_XZ}.part"
             FILES+=("${IMAGE_XZ}".part*)
@@ -539,11 +553,58 @@ jobs:
     needs: [prepare, build]
     if: ${{ github.event.inputs.publish_release == 'true' }}
     runs-on: ubuntu-latest
+    # Only runs if every build succeeded; otherwise the release stays a
+    # draft so you can inspect it or re-run the failed jobs.
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.prepare.outputs.release_tag }}
     steps:
-      # Only runs if every build succeeded; otherwise the release stays a
-      # draft so you can inspect it or re-run the failed jobs.
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Download per-image manifests
+        uses: actions/download-artifact@v8
+        with:
+          pattern: manifest-*
+          merge-multiple: true
+          path: manifests
+
+      # One manifest for the whole release: open it in Raspberry Pi Imager
+      # and pick HamClock -> variant -> size from its menu.
+      - name: Upload picker manifest
+        run: |
+          set -e
+          python3 tools/make-imager-manifest.py --merge -o hamclock.rpi-imager-manifest manifests/*.rpi-imager-manifest
+          gh release upload "$TAG" hamclock.rpi-imager-manifest --clobber
+
+      - name: Write release notes
+        run: |
+          set -e
+          README="${{ github.server_url }}/${{ github.repository }}#which-image-do-i-want"
+          cat > notes.md <<EOF
+          ## Install in 3 steps
+
+          1. Install [Raspberry Pi Imager](https://www.raspberrypi.com/software/) (version 2.0 or newer).
+          2. Download **hamclock.rpi-imager-manifest** from the files below and double-click it. Imager opens with the HamClock images.
+          3. Choose your Pi, then **HamClock Web**, **Desktop** or **Screen-only**, then your screen size. Imager downloads and writes the image for you. Use its settings step to set your WiFi and password.
+
+          Not sure which one? See [Which image do I want?]($README).
+
+          ## Downloading an image yourself
+
+          Every \`.img.xz\` file below can be written straight to an SD card with Raspberry Pi Imager (**Use custom**) or balenaEtcher. You don't need to unzip it. Imager's settings step is greyed out this way, so set up WiFi with the **HamClock-Setup** hotspot on first boot.
+          EOF
+          if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -q '\.part[0-9]*$'; then
+            cat >> notes.md <<'EOF'
+
+          **Split images:** files over 2 GB come in `.partNN` pieces and aren't in the picker. Join them before flashing. On Windows: `copy /b NAME.img.xz.part00+NAME.img.xz.part01 NAME.img.xz`. On Mac or Linux: `cat NAME.img.xz.part* > NAME.img.xz`.
+          EOF
+          fi
+          gh release edit "$TAG" --notes-file notes.md
+
+      # Runs from main only, so a test run on another branch leaves a
+      # draft to inspect instead of a public release.
       - name: Publish draft release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: gh release edit "${{ needs.prepare.outputs.release_tag }}" --draft=false
+        if: ${{ github.ref == 'refs/heads/main' }}
+        run: gh release edit "$TAG" --draft=false
