@@ -90,7 +90,9 @@ jobs:
   build:
     name: Build ${{ matrix.target }} ${{ matrix.size }}
     needs: prepare
-    runs-on: ubuntu-latest
+    # Pinned: arm-runner-action v2.6.5 apt-installs qemu-user-static, which Ubuntu 26.04
+    # (ubuntu-latest since Nov 2026) dropped. Back to ubuntu-latest once its 26.04 fix ships in a release.
+    runs-on: ubuntu-24.04
     timeout-minutes: 180
     strategy:
       fail-fast: false
@@ -177,7 +179,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Free up disk space
         run: |
@@ -491,7 +493,7 @@ jobs:
           echo "IMAGE_BASE=${BASE}" >> "$GITHUB_ENV"
 
       - name: Upload image artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ env.IMAGE_BASE }}
           path: |
