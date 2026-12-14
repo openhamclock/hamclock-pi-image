@@ -135,6 +135,12 @@ function dumpConfig ()
     ping -c 3 -W 3 clearskyinstitute.com || true
 }
 
+# GET a GitHub API url, sending $HC_GITHUB_TOKEN when set: anonymous calls are limited to 60/hour per IP
+function github_api()
+{
+    curl -s ${HC_GITHUB_TOKEN:+-H "Authorization: Bearer $HC_GITHUB_TOKEN"} "$1"
+}
+
 # when requesting a specific hamclock version, find it in github
 function get_hamclock_source_url()
 {
@@ -155,7 +161,8 @@ function get_hamclock_source_url()
     # 2. Flatten all assets into one list
     # 3. Filter for the specific filename
     # 4. Grab the first (latest) matching URL
-    local download_url=$(curl -s "$api_url" | jq -r --arg target "$target_asset" '
+    local releases=$(github_api "$api_url")
+    local download_url=$(echo "$releases" | jq -r --arg target "$target_asset" '
         map(.assets[])
         | .[]
         | select(.name == $target)
@@ -164,6 +171,7 @@ function get_hamclock_source_url()
 
     if [ -z "$download_url" ] || [ "$download_url" == "null" ]; then
         echo "Error: Asset '$target_asset' not found on GitHub." >&2
+        echo "$releases" | jq -r 'objects | .message // empty' >&2 2>/dev/null
         return 1
     fi
     TBURL="$download_url"
@@ -171,7 +179,7 @@ function get_hamclock_source_url()
 
 function find_latest_tag()
 {
-    ALL_TAGS_JSON=$(curl -s "https://api.github.com/repos/$GITHUB_REPO/tags")
+    ALL_TAGS_JSON=$(github_api "https://api.github.com/repos/$GITHUB_REPO/tags")
     STABLE_TAG=$(echo "$ALL_TAGS_JSON" | jq -r '.[].name' | grep -v "b" | sort -V | tail -n 1)
     BETA_TAG=$(echo "$ALL_TAGS_JSON" | jq -r '.[].name' | grep "b" | sort -V | tail -n 1)
 }
@@ -480,7 +488,7 @@ if [ -d ~/Desktop ] && [ $HC_WEBONLY -eq 0 ] ; then
     DTFN="$HOME/Desktop/$UGFN"
 
     if ask "install User Guide on desktop" "y" ; then
-        ALL_TAGS_JSON=$(curl -s "https://api.github.com/repos/openhamclock/hamclock/tags")
+        ALL_TAGS_JSON=$(github_api "https://api.github.com/repos/openhamclock/hamclock/tags")
         STABLE_TAG=$(echo "$ALL_TAGS_JSON" | jq -r '.[].name' | grep -v "b" | sort -V | tail -n 1)
 
         if [ -z "$STABLE_TAG" ]; then
