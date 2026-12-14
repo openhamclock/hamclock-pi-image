@@ -1,79 +1,57 @@
 # HamClock Pi Image
 
-Ready-to-flash Raspberry Pi OS images with [HamClock](https://ohb.hamclock.app) pre-installed and pre-configured — no manual setup, no typing commands on the Pi itself. Pick an image, flash it, plug it in.
+Ready-to-flash Raspberry Pi OS images with [HamClock](https://ohb.hamclock.app) pre-installed and pre-configured. No typing commands on the Pi: pick an image, write it to an SD card, plug it in.
 
-This repo doesn't host HamClock's source — it's a build pipeline (GitHub Actions + a customized [`install-hc-rpi`](debian/install-hc-rpi) script) that produces complete, bootable `.img` files for six different HamClock/Raspberry Pi OS combinations.
+This repo is the build pipeline (GitHub Actions plus a customized [`install-hc-rpi`](debian/install-hc-rpi) script) that makes the images. HamClock's source lives in the [Open HamClock Backend](https://github.com/openhamclock/hamclock) project.
 
 ---
 
 ## Quick Start
 
-1. Go to the [Actions tab](../../actions/workflows/build-pi-images.yml) (or [Releases](../../releases) if a build has been published)
-2. Download the image that matches what you want (see [Which image do I want?](#which-image-do-i-want) below)
-3. Flash it with [Raspberry Pi Imager](#flashing-the-image) — **make sure to set your WiFi network in Imager's customization step if you're on the `web` variant**, or connect to the `HamClock-Setup` hotspot on first boot for any variant
-4. Boot it up. That's it.
+1. Install [Raspberry Pi Imager](https://www.raspberrypi.com/software/) (version 2.0 or newer) on your computer.
+2. Open the [latest release](../../releases/latest), download **`hamclock.rpi-imager-manifest`** and double-click it. Imager opens with the HamClock images.
+3. In Imager, choose your Pi, then **HamClock Web**, **Desktop** or **Screen-only**, then your screen size (see [Which image do I want?](#which-image-do-i-want)), then your SD card. Imager downloads and writes the image for you.
+4. In Imager's settings step, set your **WiFi** and, if you like, your own username and password. For **Desktop**, also turn on **auto-login**, or HamClock won't start until someone logs in.
+5. Put the card in the Pi and power it on. HamClock asks for your callsign the first time it runs.
 
-Default login is **`pi` / `pi`** — change it (`passwd`) once you're in, especially before leaving the device on a network you don't fully trust.
+If double-clicking doesn't open Imager, open Imager yourself and go to **App Options → Content Repository → Edit → Use custom file**, and pick the manifest.
+
+Default login is **`pi` / `pi`**. Change it with `passwd` once you're in.
 
 ---
 
 ## Which image do I want?
 
-Every image comes in two OS generations — **Trixie** (current Raspberry Pi OS) and **Bookworm** (previous) — and three "variants" that determine how you actually see/use HamClock:
-
-| Variant | What it is | Needs a screen? | Needs a mouse? | Best for |
+| Variant | What it is | Screen? | Mouse? | Best for |
 |---|---|---|---|---|
-| **`web`** | Headless. HamClock runs as a small web server; you access it from any browser on your network. | No | No | Pi Zero 2 W, headless servers, anything without a monitor |
-| **`desktop`** | Full X11 desktop, HamClock launches fullscreen automatically. Can open a real browser for links HamClock shows. | Yes (HDMI) | Yes | Pi 4/5 with a monitor, if you want click-through web links to actually work |
-| **`fb0`** | Draws straight to the screen with no desktop environment at all — the lightest-weight way to get HamClock on a physical display. | Yes (HDMI) | Optional | Dedicated always-on displays, lower-RAM boards (Zero 2 W with a screen) |
+| **Web** | HamClock runs as a small web server; you view it in a browser on any computer or phone on your network. | No | No | Pi Zero 2 W, or any Pi without a monitor |
+| **Desktop** | Full desktop with HamClock fullscreen. Links HamClock shows open in a real browser. | Yes (HDMI) | Yes | Pi 4/5 with a monitor |
+| **Screen-only** (`fb0`) | HamClock drawn straight to the screen with no desktop; the lightest way to show it on a display. | Yes (HDMI) | Optional | Always-on displays, small boards with a screen |
 
-**Six images total**, named like `hamclock-raspios-<os>-<variant>-<arch>`:
+**Not sure?** Pick **Desktop** if you have a spare monitor and mouse, otherwise **Web**. On a Pi Zero 2 W (512 MB RAM) pick Web or Screen-only.
 
-- `trixie-web-64bit`
-- `trixie-desktop-64bit`
-- `trixie-fb0-32bit`
-- `bookworm-web-64bit`
-- `bookworm-desktop-64bit`
-- `bookworm-fb0-32bit`
+**Size** is how big HamClock draws itself. Pick the one that fits your screen:
 
-> **Why is `fb0` 32-bit and the others 64-bit?** The `fb0` build matches a confirmed-working community recipe for the legacy Linux framebuffer, which historically has more reliable driver support at 32-bit. `web` and `desktop` have no such constraint, so they run 64-bit for better performance.
+| Size | Screen |
+|---|---|
+| 800x480 | Official 7" Raspberry Pi touch display and other small screens |
+| 1600x960 | Most monitors and TVs (1080p) |
+| 2400x1440 | 1440p monitors |
+| 3200x1920 | 4K monitors and TVs |
 
-**Don't know what board you have or what you're using it for?** Default to `desktop` if you have a spare monitor+mouse sitting around and want the "normal" experience. Default to `web` if you don't, or if you're on a Pi Zero 2 W (only 512MB RAM — `desktop`'s full X11 stack is a lot to ask of it).
+**OS:** pick **Trixie (newest)** unless you know you need **Bookworm (previous)**.
+
+Screen-only images are 32-bit, because the framebuffer recipe they use is most reliable there; Web and Desktop are 64-bit.
 
 ---
 
-## Flashing the image
+## Other ways to flash
 
-1. Download and open [Raspberry Pi Imager](https://www.raspberrypi.com/software/)
-2. **Choose Device** → your Pi model
-3. **Choose OS** → scroll to the bottom → **Use custom** → select the `.img.xz` file you downloaded (no need to unzip it further — Imager reads `.xz` directly)
-4. **Choose Storage** → your SD card
-5. Click **Next**. On Imager 1.x you'll get **Edit Settings**; on **Imager 2.0+** the customisation step is greyed out for "Use custom" images — see [Customisation greyed out in Imager 2.0+](#customisation-greyed-out-in-imager-20) below for the fix.
-   - Set a hostname, and your own username/password if you don't want to use the built-in `pi`/`pi`
-   - Set your WiFi SSID/password and country (skip this if you'd rather use the on-device WiFi setup described below)
-   - Enable SSH if you want remote access (it's already enabled by default in the image itself)
-6. Save, confirm, and let it write
+- **Download an image yourself:** every `.img.xz` file on a release can be written directly with Raspberry Pi Imager (**Choose OS → Use custom**) or balenaEtcher. You don't need to unzip it. Imager 2.0+ greys out its settings step for "Use custom" images, so set up WiFi with the `HamClock-Setup` hotspot on first boot (below).
+- **Split images:** GitHub limits release files to 2 GB, so a bigger image comes as `.partNN` pieces and isn't in the picker. Join them first: `copy /b NAME.img.xz.part00+NAME.img.xz.part01 NAME.img.xz` on Windows, or `cat NAME.img.xz.part* > NAME.img.xz` on Mac or Linux.
+- **Images you built or downloaded yourself:** to get Imager's settings step back, make a manifest for them with Python 3: `python3 tools/make-imager-manifest.py hamclock-*.img.xz`, then open the `hamclock.rpi-imager-manifest` it writes, as in the Quick Start.
 
-### Customisation greyed out in Imager 2.0+
-
-Imager 2.0 only offers customisation for images whose manifest entry declares an `init_format`; "Use custom" images have no entry, so the option is disabled. Each build now ships a matching `*.rpi-imager-manifest` file next to the image. **If you downloaded it from a Release**, just open it (double-click, or `rpi-imager --repo FILE`, or App Options → Content Repository → Edit → Use custom file), pick the HamClock image from the OS list (not "Use custom") and customise as usual. Imager downloads the image itself.
-
-If there's no manifest, the image was split into parts (>2 GiB), or you grabbed it from an Actions artifact, generate one locally:
-
-1. Install Python 3 and download this repo (or just [`tools/make-imager-manifest.py`](tools/make-imager-manifest.py)).
-2. Put your downloaded `.img.xz` file(s) somewhere, then run:
-   ```
-   python3 tools/make-imager-manifest.py hamclock-*.img.xz
-   ```
-   This writes `hamclock.rpi-imager-manifest` (it hashes each image, so allow a minute or two). It picks `init_format` from the filename: **Bookworm → `systemd`**, **Trixie → `cloudinit-rpi`**.
-3. Load it in Imager: double-click the manifest file, or `rpi-imager --repo hamclock.rpi-imager-manifest`, or **App Options → Content Repository → Edit → Use custom file → Apply & Restart**.
-4. **Pick your HamClock image from the OS list** (not "Use custom") — the customisation step is now enabled.
-
-Don't want to do any of that? Skip customisation entirely: boot the image and use the `HamClock-Setup` hotspot for WiFi, or use Imager 1.9.x with a Bookworm image. The hostname can be changed afterwards with `sudo hostnamectl set-hostname NAME`.
-
-**Recommended card:** 32GB+ microSD, A1/A2 rated, from a reputable brand (SanDisk, Samsung, Kingston). Cheap/counterfeit cards are a common source of write failures — if Raspberry Pi Imager reports a "media error" partway through, try a different card before assuming the image itself is bad.
-
-**For `desktop` builds specifically:** enable **auto-login** in Imager's OS customization options. HamClock's autostart only fires once a desktop session actually begins — without auto-login, nobody's ever logged in for it to start.
+**SD card:** 32 GB or more, A1/A2 rated, from a reputable brand (SanDisk, Samsung, Kingston). If Imager reports a "media error" partway through, try a different card first; it's almost always the card.
 
 ---
 
@@ -136,11 +114,11 @@ Go to **Actions → Build HamClock Raspberry Pi images → Run workflow**. Optio
 | `hamclock_version` | Pin a specific HamClock release (e.g. `4.22`) | blank = latest |
 | `hamclock_size` | Build size: `all`, `800x480`, `1600x960`, `2400x1440`, or `3200x1920`. `all` builds every size for every variant | `all` |
 | `autostart` | Whether HamClock starts automatically on boot | `y` |
-| `publish_release` | Attach the built images to a GitHub Release instead of just a temporary workflow artifact | off |
+| `publish_release` | Also publish the images as a GitHub Release, with the picker manifest. Run from `main` it goes public; run from any other branch it stays a draft for you to check | off |
 
 With `hamclock_size` set to `all` (the default), each of the six variants is built at all four sizes — 24 images from one run. Pick a single size to get just six. Jobs run in parallel, but GitHub limits concurrent jobs (about 20 on free plans), so some will queue. Build time is roughly 30–90 minutes per image (compiling C++ inside an emulated ARM environment isn't fast). Image filenames include the size, e.g. `hamclock-trixie-web-arm64-1600x960-...`.
 
-**Downloading what you built:** Actions tab → your run → scroll to **Artifacts**. Files are `.img.xz` (flash directly, no need to decompress) plus a `.sha256` checksum.
+**Downloading what you built:** Actions tab → your run → scroll to **Artifacts**. Each has the `.img.xz` (flash it directly, no need to unzip), a `.sha256` checksum and a one-image Imager manifest.
 
 ---
 
