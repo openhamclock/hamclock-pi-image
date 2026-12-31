@@ -247,11 +247,9 @@ jobs:
             # itself writes when you preconfigure a user in "Edit settings" --
             # raspberrypi-sys-mods reads this on first boot, creates the
             # account, and skips the interactive username/password wizard
-            # entirely. SECURITY NOTE: pi/pi is a widely-known default, and
-            # SSH is enabled by default further down -- the MOTD below warns
-            # people to change it, but don't publish images built this way
-            # somewhere untrusted people can grab them without expecting
-            # that reminder to actually get read.
+            # entirely. SECURITY NOTE: pi/pi is a widely-known default, so SSH
+            # must stay off as shipped (Raspberry Pi OS's own default). Users
+            # opt in with Imager's "Enable SSH" or an `ssh` file on the card.
             apt-get -y -o Acquire::Check-Valid-Until=false update
             apt-get -y install openssl
             HC_HASH=$(openssl passwd -6 'pi')
@@ -402,10 +400,6 @@ jobs:
             fi
             chmod 755 /usr/local/bin/comitup-callback
             chown root:root /usr/local/bin/comitup-callback
-
-            # Enable SSH by default so the device is reachable once it's on
-            # a real network.
-            touch /boot/firmware/ssh || true
 
             set +e
             /home/hamclock-build/debian/install-hc-rpi $VERSION_ARG
@@ -588,6 +582,8 @@ jobs:
           1. Install [Raspberry Pi Imager](https://www.raspberrypi.com/software/) (version 2.0 or newer).
           2. Download **hamclock.rpi-imager-manifest** from the files below and double-click it. Imager opens with the HamClock images.
           3. Choose your Pi, then **HamClock Web**, **Desktop** or **Screen-only**, then your screen size. Imager downloads and writes the image for you. Use its settings step to set your WiFi and password.
+
+          SSH is off unless you turn on **Enable SSH** in that settings step. To turn it on later, see [Turning on SSH](${{ github.server_url }}/${{ github.repository }}#turning-on-ssh).
 
           Not sure which one? See [Which image do I want?]($README).
 

@@ -11,7 +11,7 @@ This repo is the build pipeline (GitHub Actions plus a customized [`install-hc-r
 1. Install [Raspberry Pi Imager](https://www.raspberrypi.com/software/) (version 2.0 or newer) on your computer.
 2. Open the [latest release](../../releases/latest), download **`hamclock.rpi-imager-manifest`** and double-click it. Imager opens with the HamClock images.
 3. In Imager, choose your Pi, then **HamClock Web**, **Desktop** or **Screen-only**, then your screen size (see [Which image do I want?](#which-image-do-i-want)), then your SD card. Imager downloads and writes the image for you.
-4. In Imager's settings step, set your **WiFi** and, if you like, your own username and password. For **Desktop**, also turn on **auto-login**, or HamClock won't start until someone logs in.
+4. In Imager's settings step, set your **WiFi** and, if you like, your own username and password. For **Desktop**, also turn on **auto-login**, or HamClock won't start until someone logs in. SSH is off unless you turn on **Enable SSH** here (see [Turning on SSH](#turning-on-ssh)).
 5. Put the card in the Pi and power it on. HamClock asks for your callsign the first time it runs.
 
 If double-clicking doesn't open Imager, open Imager yourself and go to **App Options → Content Repository → Edit → Use custom file**, and pick the manifest.
@@ -70,11 +70,20 @@ Every image broadcasts a temporary hotspot called **`HamClock-Setup`** if it can
 
 **Username:** `pi` **Password:** `pi`
 
-This is a well-known default, printed on purpose so it's easy to remember and hand to non-technical users — but it means anyone who knows this repo exists knows how to log into any device built from it, and SSH is enabled by default. **Run `passwd` and change it** once you're set up, especially if the device is reachable from outside your home network.
+This is a well-known default, printed on purpose so it's easy to remember and hand to non-technical users — but it means anyone who knows this repo exists knows how to log into any device built from it. That is why SSH is off by default. **Run `passwd` and change it** once you're set up, and always if you turn on SSH.
+
+### Turning on SSH
+
+SSH (remote login from another computer) is off until you ask for it. Either:
+
+- **While flashing:** in Raspberry Pi Imager's settings step, turn on **Enable SSH**, and set your own username and password there too.
+- **After flashing:** put the SD card in your computer, open the small drive called `bootfs`, and create an empty file named `ssh` (`ssh.txt` also works). Put the card back in the Pi and power it on. The Pi turns SSH on, keeps it on, and deletes the file. The login is still `pi` / `pi` unless you changed it, so run `passwd` straight away.
+
+To turn it off again: `sudo systemctl disable --now ssh`.
 
 ### First-run setup
 
-HamClock will ask for your callsign and other basic info the first time it runs. **Make sure your WiFi is actually connected before going past this screen** — HamClock does an NTP time check as part of setup, and running it before the network has fully settled can cause it to hang. If it does hang, SSH in and restart it:
+HamClock will ask for your callsign and other basic info the first time it runs. **Make sure your WiFi is actually connected before going past this screen** — HamClock does an NTP time check as part of setup, and running it before the network has fully settled can cause it to hang. If it does hang, unplug the Pi and power it on again, or, if you turned on SSH, log in and restart just HamClock:
 ```bash
 # web / fb0 variants:
 sudo systemctl restart hamclock.service
@@ -131,7 +140,7 @@ A quick tour of what gets baked in beyond "HamClock is installed":
 - **`en_US.UTF-8`** locale instead of Raspberry Pi OS's stock `en_GB.UTF-8`
 - **WiFi onboarding** via [Comitup](https://github.com/davesteele/comitup) — the `HamClock-Setup` hotspot described above
 - **Automatic crash recovery** — `web` and `fb0` run HamClock as a supervised systemd service that restarts on failure and re-restarts once the network genuinely comes online (not just "connected," but confirmed internet-reachable)
-- **SSH enabled by default**
+- **SSH off by default**, as in stock Raspberry Pi OS ([how to turn it on](#turning-on-ssh))
 - **A custom boot splash** (`desktop` variant only) replacing the default Raspberry Pi Software logo
 
 ---
@@ -162,4 +171,4 @@ sudo systemctl restart hamclock.service   # web / fb0
 
 ## Security note
 
-These images ship with a well-known default password and SSH enabled out of the box, by design, to keep setup simple. This is a reasonable tradeoff for personal use or devices you control — **change the password** (`passwd`) before deploying anywhere a stranger could reach the device, and don't publish built images somewhere untrusted people could grab one expecting that default to still be in place.
+These images ship with a well-known default password, by design, to keep setup simple. SSH is off, so that password can't be used over the network until you turn SSH on. **Change the password** (`passwd`) before deploying anywhere a stranger could reach the device, and don't publish built images somewhere untrusted people could grab one expecting that default to still be in place.
